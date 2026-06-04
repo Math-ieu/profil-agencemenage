@@ -2,7 +2,6 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import CandidateCard from "@/components/CandidateCard";
 import SectionBadge from "@/components/SectionBadge";
-import DocumentCard from "@/components/DocumentCard";
 import { Button } from "@/components/ui/button";
 import { MessageCircle, Loader2 } from "lucide-react";
 import logo from "@/assets/logo_vert_3.png";
@@ -99,11 +98,15 @@ const Index = () => {
     phone: agent.phone || "",
     photo: getMediaUrl(agent.active_photo ? (agent as any)[agent.active_photo] : agent.photo) || getMediaUrl(agent.photo) || undefined,
     about: (cleanedNotes || `Profil ${agent.poste_display || "intervenant"} avec ${agent.experience_years || 0} ans d'expérience.`).replace(/ménageu/gi, "ménage"),
-    documents: [
-      { title: "CIN Image", url: getMediaUrl(agent.cin_file) || undefined },
-      { title: "Fiche antropométrique", url: getMediaUrl(agent.fiche_antropometrique) || undefined },
-    ],
   };
+
+  const rawPhone = agent.commercial_phone || "0664226790";
+  const cleanPhone = rawPhone.replace(/\s+/g, '');
+  let displayPhone = rawPhone;
+  if (cleanPhone.length === 10 && cleanPhone.startsWith('0')) {
+    displayPhone = cleanPhone.replace(/(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4 $5');
+  }
+  const telHref = `tel:${cleanPhone}`;
 
   return (
     <div className="min-h-screen bg-[#F8F9F9] flex flex-col font-sans">
@@ -140,27 +143,12 @@ const Index = () => {
           </p>
         </section>
 
-        {/* Documents */}
-        <section className="w-full max-w-md animate-fade-in-up animate-delay-4 mb-10 flex flex-col items-center">
-          <SectionBadge label="DOCUMENTS" />
-          <div className="flex flex-col gap-3 w-full px-4">
-            {d.documents.map((doc) => (
-              <DocumentCard 
-                key={doc.title} 
-                title={doc.title} 
-                url={doc.url} 
-                isAvailable={!!doc.url} 
-              />
-            ))}
-          </div>
-        </section>
-
         {/* CTA */}
         <div className="animate-fade-in-up animate-delay-5 flex flex-col items-center gap-2 mt-4">
           <Button size="lg" className="rounded-full px-10 py-7 text-lg bg-[#008080] hover:bg-[#006666] gap-3 shadow-lg" asChild>
-            <a href="tel:0664226790">
+            <a href={telHref}>
               <MessageCircle className="h-6 w-6" />
-              Contacter : 06 64 22 67 90
+              Contacter : {displayPhone}
             </a>
           </Button>
           <p className="text-sm font-medium text-[#64748b]">Service commercial</p>
