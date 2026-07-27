@@ -3,9 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import CandidateCard from "@/components/CandidateCard";
 import SectionBadge from "@/components/SectionBadge";
 import { Button } from "@/components/ui/button";
-import { MessageCircle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import logo from "@/assets/logo_vert_3.png";
-import candidatePhotoPlaceholder from "@/assets/candidate-photo.png";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://agencemenage-api.up.railway.app";
 const agencyName = "Agence Ménage";
@@ -49,7 +48,6 @@ const Index = () => {
     );
   }
 
-  // Calculate age from birth_date
   const getAge = (dateString: string) => {
     if (!dateString) return 0;
     const today = new Date();
@@ -64,10 +62,8 @@ const Index = () => {
     if (!url) return null;
     if (url.startsWith("http")) return url;
     
-    // Normalize: remove leading slash
     let path = url.startsWith("/") ? url.slice(1) : url;
     
-    // Handle old media/ prefix or missing api/media/
     if (path.startsWith("media/")) {
       path = path.replace(/^media\//, "api/media/");
     }
@@ -79,7 +75,6 @@ const Index = () => {
 
   const cleanOperatorNotes = (notes?: string) => {
     if (!notes) return undefined;
-    // Remove lines that look like feedback evaluations: "[DD/MM/YYYY] Évaluation: X/5..."
     return notes
       .split('\n')
       .filter(line => !line.trim().match(/^\[\d{2}\/\d{2}\/\d{4}\]\s*Évaluation:/i))
@@ -90,23 +85,13 @@ const Index = () => {
   const cleanedNotes = cleanOperatorNotes(agent.operator_notes);
 
   const d = {
-    name: `${agent.first_name || ""} ${agent.last_name || ""}`.trim().toUpperCase() || "CANDIDAT",
+    name: (agent.first_name || "CANDIDAT").trim().toUpperCase(),
+    cin: agent.cin || "",
     nationality: agent.nationality || "Marocaine",
-    maritalStatus: agent.marital_status || "Mariée",
     age: getAge(agent.birth_date),
-    location: `${agent.neighborhood || ""}${agent.neighborhood && agent.city ? ", " : ""}${agent.city || ""}` || "Casablanca",
-    phone: agent.phone || "",
     photo: getMediaUrl(agent.active_photo ? (agent as any)[agent.active_photo] : agent.photo) || getMediaUrl(agent.photo) || undefined,
     about: (cleanedNotes || `Profil ${agent.poste_display || "intervenant"} avec ${agent.experience_years || 0} ans d'expérience.`).replace(/ménageu/gi, "ménage"),
   };
-
-  const rawPhone = agent.commercial_phone || "0664226790";
-  const cleanPhone = rawPhone.replace(/\s+/g, '');
-  let displayPhone = rawPhone;
-  if (cleanPhone.length === 10 && cleanPhone.startsWith('0')) {
-    displayPhone = cleanPhone.replace(/(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4 $5');
-  }
-  const telHref = `tel:${cleanPhone}`;
 
   return (
     <div className="min-h-screen bg-[#F8F9F9] flex flex-col font-sans">
@@ -128,10 +113,8 @@ const Index = () => {
             name={d.name}
             photo={d.photo}
             nationality={d.nationality}
-            maritalStatus={d.maritalStatus}
             age={d.age}
-            location={d.location}
-            phone={d.phone}
+            cin={d.cin}
           />
         </div>
 
@@ -142,17 +125,6 @@ const Index = () => {
             {d.about}
           </p>
         </section>
-
-        {/* CTA */}
-        <div className="animate-fade-in-up animate-delay-5 flex flex-col items-center gap-2 mt-4">
-          <Button size="lg" className="rounded-full px-10 py-7 text-lg bg-[#008080] hover:bg-[#006666] gap-3 shadow-lg" asChild>
-            <a href={telHref}>
-              <MessageCircle className="h-6 w-6" />
-              Contacter : {displayPhone}
-            </a>
-          </Button>
-          <p className="text-sm font-medium text-[#64748b]">Service commercial</p>
-        </div>
       </main>
 
       {/* Footer */}
