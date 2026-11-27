@@ -6,26 +6,29 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import logo from "@/assets/logo_vert_3.png";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "https://agencemenage-api.up.railway.app";
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "https://api.agencemenage.ma").replace(/\/+$/, "");
 const agencyName = "Agence Ménage";
 
-const fetchAgent = async (id?: string, shareId?: string) => {
-  const url = shareId 
-    ? `${API_BASE_URL}/api/agents/by-share/${shareId}/` 
-    : `${API_BASE_URL}/api/agents/${id}/`;
-    
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const fetchAgent = async (shareId?: string) => {
+  if (!shareId || !UUID_REGEX.test(shareId.trim())) {
+    throw new Error("Lien de profil invalide");
+  }
+  const url = `${API_BASE_URL}/api/agents/by-share/${encodeURIComponent(shareId.trim())}/`;
+
   const response = await fetch(url);
   if (!response.ok) throw new Error("Agent non trouvé");
   return response.json();
 };
 
 const Index = () => {
-  const { id, shareId } = useParams();
-  
+  const { shareId } = useParams();
+
   const { data: agent, isLoading, error } = useQuery({
-    queryKey: ["agent", id, shareId],
-    queryFn: () => fetchAgent(id, shareId),
-    enabled: !!id || !!shareId,
+    queryKey: ["agent", shareId],
+    queryFn: () => fetchAgent(shareId),
+    enabled: !!shareId && UUID_REGEX.test(shareId.trim()),
   });
 
   if (isLoading) {
@@ -60,9 +63,20 @@ const Index = () => {
 
   const getMediaUrl = (url?: string) => {
     if (!url) return null;
-    if (url.startsWith("http")) return url;
+    const trimmed = url.trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+    if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("vbscript:")) {
+      return null;
+    }
+    if (lower.startsWith("https://") || lower.startsWith("http://localhost") || lower.startsWith("http://127.0.0.1")) {
+      return trimmed;
+    }
+    if (lower.startsWith("http://")) {
+      return null;
+    }
     
-    let path = url.startsWith("/") ? url.slice(1) : url;
+    let path = trimmed.startsWith("/") ? trimmed.slice(1) : trimmed;
     
     if (path.startsWith("media/")) {
       path = path.replace(/^media\//, "api/media/");
@@ -84,12 +98,18 @@ const Index = () => {
 
   const cleanedNotes = cleanOperatorNotes(agent.operator_notes);
 
+  const activePhotoUrl =
+    agent.active_photo === "photo2"
+      ? agent.photo2
+      : agent.active_photo === "photo3"
+        ? agent.photo3
+        : agent.photo;
+
   const d = {
     name: (agent.first_name || "CANDIDAT").trim().toUpperCase(),
-    cin: agent.cin || "",
     nationality: agent.nationality || "Marocaine",
-    age: getAge(agent.birth_date),
-    photo: getMediaUrl(agent.active_photo ? (agent as any)[agent.active_photo] : agent.photo) || getMediaUrl(agent.photo) || undefined,
+    age: typeof agent.age === "number" ? agent.age : getAge(agent.birth_date),
+    photo: getMediaUrl(activePhotoUrl) || getMediaUrl(agent.photo) || undefined,
     about: (cleanedNotes || `Profil ${agent.poste_display || "intervenant"} avec ${agent.experience_years || 0} ans d'expérience.`).replace(/ménageu/gi, "ménage"),
   };
 
@@ -114,7 +134,6 @@ const Index = () => {
             photo={d.photo}
             nationality={d.nationality}
             age={d.age}
-            cin={d.cin}
           />
         </div>
 
